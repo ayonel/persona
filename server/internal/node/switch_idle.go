@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/nwverse/persona/server/internal/node/runtimeextras"
 	"github.com/nwverse/persona/server/internal/proto"
 	"github.com/nwverse/persona/server/internal/rpc"
 )
@@ -115,10 +116,7 @@ func (n *Node) verifySwitchIdle(ctx context.Context) bool {
 		return false
 	}
 	for _, peer := range peers {
-		var reply struct {
-			Idle bool `json:"idle"`
-		}
-		if ctx.Err() != nil || peer.Call(ctx, "runtime.check_idle", struct{}{}, &reply) != nil || !reply.Idle {
+		if !runtimeextras.ProbeIdle(ctx, peer) {
 			return false
 		}
 	}

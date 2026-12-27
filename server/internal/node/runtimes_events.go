@@ -225,13 +225,7 @@ func (n *Node) normalizeRuntimeRowsWithForkDenied(h *runtimeConn, list []proto.S
 	if label == "" {
 		label = rt
 	}
-	// Normalization compacts the list in place and interns equal capabilities.
-	// Carry live ownership evidence separately, only for a local, probeable source.
-	if !daemon && !caps.RemoteAgent && caps.CheckIdle {
-		if observed := independentTurns(list); len(observed) != 0 {
-			defer func() { observed.apply(rows) }()
-		}
-	}
+	defer runtimeextras.IndependentTurns(list, !daemon && !caps.RemoteAgent && caps.CheckIdle).Apply(&rows)
 	noSendReason := label + " 没有开放从手机发消息"
 	readOnly := ""
 	if !caps.Send {
