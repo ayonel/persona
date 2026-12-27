@@ -205,7 +205,7 @@ func normalizeRuntimeRows(h *runtimeConn, list []proto.Session, preview func(id,
 	return (*Node)(nil).normalizeRuntimeRowsWithForkDenied(h, list, preview, nil)
 }
 
-func (n *Node) normalizeRuntimeRowsWithForkDenied(h *runtimeConn, list []proto.Session, preview func(id, text string) string, forkDenied map[string]bool) []proto.Session {
+func (n *Node) normalizeRuntimeRowsWithForkDenied(h *runtimeConn, list []proto.Session, preview func(id, text string) string, forkDenied map[string]bool) (rows []proto.Session) {
 	var prevUpdated map[string]time.Time
 	hasZeroUpdated := slices.ContainsFunc(list, func(s proto.Session) bool { return s.UpdatedAt.IsZero() })
 	h.mu.Lock()
@@ -224,6 +224,13 @@ func (n *Node) normalizeRuntimeRowsWithForkDenied(h *runtimeConn, list []proto.S
 	}
 	if label == "" {
 		label = rt
+	}
+	// Normalization compacts the list in place and interns equal capabilities.
+	// Carry live ownership evidence separately, only for a local, probeable source.
+	if !daemon && !caps.RemoteAgent && caps.CheckIdle {
+		if observed := independentTurns(list); len(observed) != 0 {
+			defer func() { observed.apply(rows) }()
+		}
 	}
 	noSendReason := label + " 没有开放从手机发消息"
 	readOnly := ""

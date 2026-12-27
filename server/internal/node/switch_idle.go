@@ -49,7 +49,7 @@ func (b *runtimeRegistry) switchPeers() map[*runtimeConn]*rpc.Peer {
 		c.mu.Lock()
 		p := c.peer
 		packageOnly := c.updateOnly && !c.ready && len(c.sessions) == 0
-		ready := !c.updateOnly && c.ready && c.sessionsListed && c.hello.Caps.CheckIdle && !slices.ContainsFunc(c.sessions, proto.BlocksPlannedSwitch)
+		ready := !c.updateOnly && c.ready && c.sessionsListed && c.hello.Caps.CheckIdle && !slices.ContainsFunc(c.sessions, proto.BlocksHubSwitch)
 		c.mu.Unlock()
 		if c.superseded || (!packageOnly && !ready) || p == nil || c.quarantined() || !p.Quiescent() {
 			return nil
@@ -75,7 +75,7 @@ func (n *Node) verifySwitchIdle(ctx context.Context) bool {
 	pass := newCodexListPass()
 	rows := n.sessionListIn(ctx, false, pass)
 	if ctx.Err() != nil || !hostsCurrent() || n.sessionListIncomplete(pass, false) || len(pass.refreshingHomes) > 0 || len(pass.unavailable)+len(pass.unavailableHomes) > 0 ||
-		slices.ContainsFunc(rows, proto.BlocksPlannedSwitch) {
+		slices.ContainsFunc(rows, proto.BlocksHubSwitch) {
 		return false
 	}
 	r := n.codices

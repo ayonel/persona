@@ -330,7 +330,9 @@ async function request(source, method, params, signal) {
       all(w.agents, a => !a?.running && ['done', 'failed', 'stopped'].includes(a?.status))
     const empty = xs => xs === undefined || (Array.isArray(xs) && !xs.length)
     const quiet = row => typeof row?.session_id === 'string' && row.session_id.trim() &&
-      ['idle', 'done', 'offline', 'interrupted'].includes(row.status) &&
+      (['idle', 'done', 'offline', 'interrupted'].includes(row.status) ||
+        (row.status === 'working' && row.capabilities?.independent_turn === true &&
+          !row.started_by_persona && !row.assistant && typeof driver.checkIdle === 'function')) &&
       [undefined, '', 'idle', 'unread', 'offline'].includes(row.state) &&
       !row.starting && !row.pending_interactions && !row.pending_switch &&
       (row.compaction === undefined || ['done', 'failed'].includes(row.compaction?.state)) &&
@@ -338,7 +340,7 @@ async function request(source, method, params, signal) {
       all(row.subagents, s => s?.running === false) && all(row.workflows, ended)
     return { idle: !signal?.aborted && source === peer && rev === bindingRevision &&
       Array.isArray(rows) && rows.every(quiet) && ![...pending.values()].some(n => n > 0) &&
-      (!driver.checkIdle || driver.checkIdle() === true) }
+      (!driver.checkIdle || driver.checkIdle(rows) === true) }
   }
   if (method === "launchers.orchestrator.check" && typeof driver.checkOrchestrator === "function") {
     return driver.checkOrchestrator(params)

@@ -507,9 +507,22 @@ function savedReply(id, stamp, mtime, index) {
     return true
   } catch { return false }
 }
-function checkIdle() {
+// A separately configured local companion can see turns running in the
+// user's own client. Neither a missing launch record nor an idle ACP alone
+// proves independence. Require fresh native running evidence as well.
+function observedTurn(rawId, native) {
+  if (runtimeId === RUNTIME || options.remoteAgent || native?.status !== "CASCADE_RUN_STATUS_RUNNING" ||
+      native.killed || isPersonaManaged(rawId, native) || isGuestSession(rawId) || isInboxSession(rawId)) return false
+  const pid = toPersonaId(rawId)
+  return !hasLiveWork(pid) && !promptTurns.has(pid) && !permissionAsks.get(rawId)?.size &&
+    !pendingModels.waiting(rawId) && !queuedInputs.unavailable(rawId) &&
+    ![...clients].some(c => c.isSessionLoaded(rawId))
+}
+function checkIdle(rows) {
+  const observed = new Set(rows.filter(r => r.capabilities?.independent_turn).map(r => r.session_id))
   const all = readConversationStatesChecked()
-  return !profileSummaryFailures.size && ![...all.values()].some(nativeWorking) &&
+  return !profileSummaryFailures.size && ![...all].some(([id, state]) =>
+    nativeWorking(state) && !(observed.has(toPersonaId(id)) && observedTurn(id, state))) &&
     !turnsBusy() && !summaryReadFailure.count && !pendingSharedStarts.size &&
     !forking.size && !rewinding.size && !checkTurns.size && !cutChecks.size && !autoFallbacks.size &&
     ![...clients].some(c => c.startFlight || c.startFlights?.size)
@@ -4948,6 +4961,11 @@ const appendPollStamps=new Map,appendPollStats={checks:0,skips:0};function appen
       row.turn_error = queueNotice("unavailable");
       row.turn_error_kind = "user";
       row.turn_error_after_work = false;
+    }
+    if (status === "working" && !statesFailed && !unsendable && !row.agy_acp_active &&
+        !row.starting && !row.queued?.length && !isAssistant(rawId, void 0, cwd) &&
+        observedTurn(rawId, native)) {
+      row.capabilities = { ...row.capabilities, independent_turn: true }
     }
     // A later explicit input takes precedence over every kind of launch.
     // Only the two facts leave the companion, never the header or its arguments.
